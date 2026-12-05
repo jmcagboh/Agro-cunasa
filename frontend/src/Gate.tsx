@@ -59,14 +59,14 @@ export default function Gate() {
     setBusy(true);
     setError("");
     try {
-      if (screen === "register" && !/^\\+?[0-9][0-9\\s-]{7,16}$/.test(phone.trim())) {
+      if (screen === "register" && !/^\+?[0-9][0-9\s-]{7,16}$/.test(phone.trim())) {
         throw new Error("Invalid phone number. Example: +228 90 00 00 00");
       }
       const next = screen === "register"
         ? await register(name, email, password, phone.trim())
         : await login(email, password);
       if (screen === "login" && phone.trim()) {
-        if (!/^\\+?[0-9][0-9\\s-]{7,16}$/.test(phone.trim())) {
+        if (!/^\+?[0-9][0-9\s-]{7,16}$/.test(phone.trim())) {
           throw new Error("Invalid phone number. Example: +228 90 00 00 00");
         }
         enter(await savePhone(phone.trim()));
