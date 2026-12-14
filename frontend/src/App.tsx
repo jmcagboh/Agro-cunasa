@@ -7,6 +7,9 @@ import { ClimateChart, SeasonStrip, StrategyRadar, WaterChart } from "./componen
 import { analyzePlace, CROP_LIST, geocodePlace, ROADMAP, SOURCES } from "./engine/analyze";
 import type { Account } from "./auth";
 import Logo from "./Logo";
+import {
+  AdvicePane, MarketPane, NotebookPane, SCHOOL, SchoolHub, SeasonPane, SoilPane, type SchoolPane,
+} from "./components/FieldSchool";
 
 function tx(lang: Lang, fr: string, en: string) {
   return lang === "en" ? en : fr;
@@ -40,7 +43,7 @@ const PRIORITY_LABEL: Record<Lang, Record<string, string>> = {
 
 export default function App({ user, onLogout }: { user: Account; onLogout: () => void }) {
   const [lang, setLang] = useState<Lang>("en");
-  const [pane, setPane] = useState<"place" | "field" | "result" | "alerts">("place");
+  const [pane, setPane] = useState<"place" | "field" | "result" | "alerts" | SchoolPane>("place");
   const [menu, setMenu] = useState(false);
   const [place, setPlace] = useState<Place>({ name: "", lat: 15, lon: 10 });
   const [marked, setMarked] = useState(false);
@@ -131,6 +134,7 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
 
   const score = (value: number) => Math.round(value * 100);
   const confidenceLabel = (value: string) => (lang === "en" ? { faible: "low", moyen: "medium", élevé: "high" }[value] ?? value : value);
+  const workshop = pane === "more" || SCHOOL.some((item) => item.id === pane);
 
   return (
     <div className="min-h-screen">
@@ -172,8 +176,29 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
         </p>
       </div>
 
+      <div className="border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-3 text-sm">
+          {SCHOOL.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`whitespace-nowrap rounded-full px-3 py-1 ${pane === item.id ? "bg-soil-900 text-white" : "bg-soil-50"}`}
+              onClick={() => setPane(item.id)}
+            >
+              {tx(lang, item.fr, item.en)}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <main className="mx-auto grid max-w-5xl gap-4 px-4 py-4 pb-24 md:pb-4">
-        <section className={`rounded-2xl bg-white p-3 shadow-sm ${pane === "place" ? "block" : "hidden md:block"}`}>
+        {pane === "more" && <SchoolHub lang={lang} onOpen={setPane} />}
+        {pane === "advice" && <AdvicePane lang={lang} parcel={parcel} result={result} />}
+        {pane === "season" && <SeasonPane lang={lang} result={result} />}
+        {pane === "soil" && <SoilPane lang={lang} parcel={parcel} />}
+        {pane === "market" && <MarketPane lang={lang} />}
+        {pane === "notebook" && <NotebookPane lang={lang} placeName={marked ? place.name : ""} />}
+        <section className={`rounded-2xl bg-white p-3 shadow-sm ${workshop ? "hidden" : pane === "place" ? "block" : "hidden md:block"}`}>
           <div className="mb-2 flex flex-wrap items-end justify-between gap-2 px-1">
             <h2 className="text-lg font-semibold">{tx(lang, "Où se trouve la parcelle ?", "Where is the field?")}</h2>
             <p className="text-sm text-stone-600">
@@ -219,7 +244,7 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
           </button>
         </section>
 
-        <section className={`rounded-2xl bg-white p-4 shadow-sm ${pane === "field" ? "block" : "hidden md:block"}`}>
+        <section className={`rounded-2xl bg-white p-4 shadow-sm ${workshop ? "hidden" : pane === "field" ? "block" : "hidden md:block"}`}>
           <h2 className="text-lg font-semibold">{tx(lang, "Votre parcelle", "Your field")}</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
@@ -291,7 +316,7 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
         </section>
 
         {(error || busy || result) && (
-        <div className={pane === "result" ? "contents" : "hidden md:contents"}>
+        <div className={workshop ? "hidden" : pane === "result" ? "contents" : "hidden md:contents"}>
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
         {busy && (
           <p className="text-sm text-stone-600">
@@ -476,7 +501,7 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
         </div>
         )}
 
-        <Alerts lang={lang} phone={user.phone} result={result} visible={pane === "alerts"} />
+        <Alerts lang={lang} phone={user.phone} result={result} visible={pane === "alerts"} hide={workshop} />
       </main>
       {menu && (
         <div className="fixed inset-0 z-40 flex flex-col bg-soil-900 px-6 pb-8 pt-6 text-soil-50 md:hidden">
@@ -492,6 +517,7 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
               ["field", tx(lang, "Parcelle", "Field")],
               ["result", tx(lang, "Résultat", "Result")],
               ["alerts", tx(lang, "Alertes", "Alerts")],
+              ...SCHOOL.map((item) => [item.id, tx(lang, item.fr, item.en)] as const),
             ] as const).map(([id, label]) => (
               <button key={id} type="button" className="rounded-2xl px-2 py-3 text-left" onClick={() => { setPane(id); setMenu(false); }}>
                 {label}
@@ -513,28 +539,32 @@ export default function App({ user, onLogout }: { user: Account; onLogout: () =>
           ["place", tx(lang, "Lieu", "Place")],
           ["field", tx(lang, "Parcelle", "Field")],
           ["result", tx(lang, "Résultat", "Result")],
-          ["alerts", tx(lang, "Alertes", "Alerts")],
-        ] as const).map(([id, label]) => (
-          <button key={id} type="button" className={`py-3 ${pane === id ? "font-semibold text-leaf-700" : "text-stone-500"}`} onClick={() => setPane(id)}>
-            {label}
-          </button>
-        ))}
+          ["more", tx(lang, "Atelier", "Workshop")],
+        ] as const).map(([id, label]) => {
+          const active = id === "more" ? pane === "more" || SCHOOL.some((item) => item.id === pane) : pane === id;
+          return (
+            <button key={id} type="button" className={`py-3 ${active ? "font-semibold text-leaf-700" : "text-stone-500"}`} onClick={() => setPane(id)}>
+              {label}
+            </button>
+          );
+        })}
       </nav>
     </div>
   );
 }
 
 function Alerts({
-  lang, phone, result, visible,
+  lang, phone, result, visible, hide,
 }: {
   lang: Lang;
   phone: string;
   result: Analyze | null;
   visible: boolean;
+  hide: boolean;
 }) {
   const message = alertMessage(lang, result);
   return (
-    <section className={`rounded-2xl bg-white p-4 shadow-sm ${visible ? "block" : "hidden md:block"}`}>
+    <section className={`rounded-2xl bg-white p-4 shadow-sm ${hide ? "hidden" : visible ? "block" : "hidden md:block"}`}>
       <h2 className="text-lg font-semibold">{tx(lang, "Alerte préparée", "Prepared alert")}</h2>
       <p className="mt-1 text-sm text-stone-600">
         {phone
